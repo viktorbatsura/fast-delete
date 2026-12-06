@@ -1,6 +1,6 @@
 [package]
 name = "fast-delete"
-version = "0.1.0"
+version = "0.1.1"
 description = "Fast parallel folder deletion for Windows"
 authors = ["Viktor Batsura"]
 license = "MIT"
