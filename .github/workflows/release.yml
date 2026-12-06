@@ -58,3 +58,5 @@ jobs:
           generateReleaseNotes: true
           releaseDraft: true
           prerelease: false
+          # The signature is already embedded in latest.json; a separate .sig asset only confuses users.
+          uploadUpdaterSignatures: false
