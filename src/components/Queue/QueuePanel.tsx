@@ -5,7 +5,7 @@ import type { Settings } from "../../hooks/useSettings";
 import { describeStats, isFinished, isRunnable, itemView, runStats } from "../../queue/queueModel";
 import { formatBytes, formatInt } from "../../utils/format";
 import { ChevronRightIcon, SuccessIcon, WarningIcon } from "../common/Icons";
-import { AdvancedPanel } from "./AdvancedPanel";
+import { AdvancedPanel, type AboutInfo } from "./AdvancedPanel";
 import { QueueItemCard } from "./QueueItemCard";
 import styles from "./Queue.module.css";
 
@@ -15,6 +15,7 @@ interface QueuePanelProps {
   runIds: number[];
   settings: Settings;
   defaultThreads: number;
+  about: AboutInfo;
   onSettingsChange: (patch: Partial<Settings>) => void;
   onRemove: (id: number) => void;
   onKeepRootChange: (id: number, keepRoot: boolean) => void;
@@ -128,7 +129,12 @@ export function QueuePanel(props: QueuePanelProps) {
               Advanced
             </button>
             {advancedOpen && (
-              <AdvancedPanel settings={settings} defaultThreads={defaultThreads} onChange={props.onSettingsChange} />
+              <AdvancedPanel
+                settings={settings}
+                defaultThreads={defaultThreads}
+                about={props.about}
+                onChange={props.onSettingsChange}
+              />
             )}
             <div className={styles.actions}>
               <button className={`${styles.secondaryButton} press`} onClick={props.onScan} disabled={runnable.length === 0}>

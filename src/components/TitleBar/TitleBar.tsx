@@ -5,8 +5,14 @@ import { AppIcon } from "../common/Icons";
 import { logDev } from "../../utils/format";
 import styles from "./TitleBar.module.css";
 
+interface TitleBarProps {
+  /** Shown as a pill next to the window buttons when a new version is available. */
+  updateVersion?: string;
+  onUpdateClick?: () => void;
+}
+
 /** Custom title bar: the window has no native decorations so Mica runs edge to edge. */
-export function TitleBar() {
+export function TitleBar({ updateVersion, onUpdateClick }: TitleBarProps) {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -39,6 +45,12 @@ export function TitleBar() {
         <span data-tauri-drag-region>Fast Delete</span>
       </div>
       <div className={styles.controls}>
+        {updateVersion && (
+          <button className={`${styles.updatePill} press rise`} onClick={onUpdateClick}>
+            <span className={styles.updateDot} aria-hidden="true" />
+            Update to {updateVersion}
+          </button>
+        )}
         <button className={styles.caption} aria-label="Minimize" onClick={call(() => appWindow.minimize())}>
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
             <path d="M0 5h10" stroke="var(--caption-glyph)" strokeWidth="1" />

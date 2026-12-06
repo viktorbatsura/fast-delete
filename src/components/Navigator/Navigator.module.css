@@ -135,7 +135,6 @@
   border: 1px solid var(--card-stroke);
   box-shadow: var(--shadow-popover);
   transform-origin: top center;
-  animation: fd-rise 180ms var(--ease-out);
 }
 
 .suggestion {

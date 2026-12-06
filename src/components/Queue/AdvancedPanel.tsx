@@ -9,13 +9,22 @@ const THEME_OPTIONS: { value: ThemeSetting; label: string }[] = [
   { value: "dark", label: "Dark" },
 ];
 
+export interface AboutInfo {
+  version: string;
+  /** Result of the last update check, e.g. "You're up to date". */
+  updateText: string | null;
+  checking: boolean;
+  onCheck: () => void;
+}
+
 interface AdvancedPanelProps {
   settings: Settings;
   defaultThreads: number;
+  about: AboutInfo;
   onChange: (patch: Partial<Settings>) => void;
 }
 
-export function AdvancedPanel({ settings, defaultThreads, onChange }: AdvancedPanelProps) {
+export function AdvancedPanel({ settings, defaultThreads, about, onChange }: AdvancedPanelProps) {
   return (
     <div className={`${styles.advanced} rise`}>
       <div className={styles.advancedRow}>
@@ -60,6 +69,14 @@ export function AdvancedPanel({ settings, defaultThreads, onChange }: AdvancedPa
           </button>
         ))}
       </div>
+
+      <div className={styles.advancedRow}>
+        <span className="tabular">Version {about.version}</span>
+        <button className={`${styles.linkButton} press`} onClick={about.onCheck} disabled={about.checking}>
+          {about.checking ? "Checking…" : "Check for updates"}
+        </button>
+      </div>
+      {about.updateText && <div className={styles.muted}>{about.updateText}</div>}
     </div>
   );
 }

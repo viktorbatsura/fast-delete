@@ -32,8 +32,8 @@ export function ConfirmDialog({ items, onConfirm, onCancel }: ConfirmDialogProps
   const anyKeepRoot = items.some((item) => item.keepRoot);
 
   return (
-    <div className={styles.scrim} onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div className={styles.dialog} role="alertdialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={hintId}>
+    <div className={`${styles.scrim} fade-in`} onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
+      <div className={`${styles.dialog} pop`} role="alertdialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={hintId}>
         <div className={styles.body}>
           <h2 id={titleId} className={styles.title}>
             {title}

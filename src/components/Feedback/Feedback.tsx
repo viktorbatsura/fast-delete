@@ -6,7 +6,7 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
   return (
     <div className={styles.toasts} role="status" aria-live="polite">
       {toasts.map((toast) => (
-        <div key={toast.id} className={styles.toast}>
+        <div key={toast.id} className={`${styles.toast} rise`}>
           {toast.tone === "error" ? <ErrorIcon /> : <WarningIcon />}
           <div className={styles.toastBody}>
             <div className={styles.toastTitle}>{toast.title}</div>
@@ -24,7 +24,7 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
 export function DropOverlay({ visible }: { visible: boolean }) {
   if (!visible) return null;
   return (
-    <div className={styles.dropOverlay} aria-hidden="true">
+    <div className={`${styles.dropOverlay} fade-in`} aria-hidden="true">
       <div className={styles.dropCard}>
         <DropIcon size={28} />
         Drop to add to the queue

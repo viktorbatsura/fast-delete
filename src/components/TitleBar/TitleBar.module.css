@@ -17,7 +17,35 @@
 
 .controls {
   display: flex;
+  align-items: center;
   height: 36px;
+}
+
+.updatePill {
+  height: 24px;
+  margin-right: 8px;
+  padding: 0 10px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.updateDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .updatePill:hover {
+    filter: brightness(1.12);
+  }
 }
 
 .caption {

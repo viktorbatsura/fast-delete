@@ -6,7 +6,8 @@ authors = ["Viktor Batsura"]
 license = "MIT"
 repository = "https://github.com/viktorbatsura/fast-delete"
 edition = "2024"
-rust-version = "1.85"
+# tauri-plugin-updater requires 1.94.
+rust-version = "1.94"
 
 [lib]
 name = "fast_delete_lib"
@@ -20,6 +21,8 @@ tauri = { version = "2.12.6", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rayon = "1.10"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_Debug"] }

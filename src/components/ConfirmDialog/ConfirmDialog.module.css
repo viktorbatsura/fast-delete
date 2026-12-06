@@ -5,7 +5,6 @@
   background: var(--scrim);
   display: grid;
   place-items: center;
-  animation: fd-fade 200ms ease;
 }
 
 .dialog {
@@ -16,7 +15,6 @@
   background: var(--dialog);
   border: 1px solid var(--card-stroke);
   box-shadow: var(--shadow-dialog);
-  animation: fd-pop 240ms var(--ease-out);
 }
 
 .body {
@@ -136,12 +134,5 @@
 @media (hover: hover) and (pointer: fine) {
   .cancel:hover {
     background: var(--control-hover);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .scrim,
-  .dialog {
-    animation: fd-fade 150ms ease;
   }
 }

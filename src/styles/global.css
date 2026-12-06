@@ -90,12 +90,25 @@ button:disabled {
   }
 }
 
+/*
+ * Shared entrance animations. CSS modules rename keyframes per file, so components use these
+ * global classes instead of referencing the keyframes from their own module.
+ */
 .rise {
   animation: fd-rise 220ms var(--ease-out);
 }
 
+.fade-in {
+  animation: fd-fade 200ms ease;
+}
+
+.pop {
+  animation: fd-pop 240ms var(--ease-out);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .rise {
+  .rise,
+  .pop {
     animation: fd-fade 150ms ease;
   }
 

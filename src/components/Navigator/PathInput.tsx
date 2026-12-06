@@ -109,7 +109,7 @@ export function PathInput({ currentPath, onNavigate, onAdd }: PathInputProps) {
           onKeyDown={onKeyDown}
         />
         {showList && (
-          <ul id={listId} role="listbox" className={styles.suggestions}>
+          <ul id={listId} role="listbox" className={`${styles.suggestions} rise`}>
             {suggestions.map((path, index) => (
               <li
                 key={path}

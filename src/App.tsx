@@ -6,18 +6,33 @@ import { Navigator } from "./components/Navigator/Navigator";
 import { QueuePanel } from "./components/Queue/QueuePanel";
 import { Sidebar } from "./components/Sidebar/Sidebar";
 import { TitleBar } from "./components/TitleBar/TitleBar";
+import { UpdateDialog } from "./components/Update/UpdateDialog";
 import { useDragDrop } from "./hooks/useDragDrop";
 import { useNavigator } from "./hooks/useNavigator";
 import { useQueue, type ActionError } from "./hooks/useQueue";
 import { useSettings } from "./hooks/useSettings";
 import { useTheme } from "./hooks/useTheme";
 import { useToasts } from "./hooks/useToasts";
+import { useUpdater, type UpdaterState } from "./hooks/useUpdater";
 import { isRunnable } from "./queue/queueModel";
 import { logDev, pathName } from "./utils/format";
 import styles from "./App.module.css";
 
 const FALLBACK_THREADS = 16;
 const DRIVE_POLL_MS = 2000;
+
+function updateText(state: UpdaterState): string | null {
+  switch (state.status) {
+    case "upToDate":
+      return "You're up to date.";
+    case "available":
+      return `Version ${state.version} is available.`;
+    case "error":
+      return "Could not check for updates. Check your internet connection.";
+    default:
+      return null;
+  }
+}
 
 export default function App() {
   const { settings, update } = useSettings();
@@ -26,14 +41,20 @@ export default function App() {
   const nav = useNavigator();
   const queue = useQueue();
   const toasts = useToasts();
+  const updater = useUpdater();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [updateOpen, setUpdateOpen] = useState(false);
   const [defaultThreads, setDefaultThreads] = useState(FALLBACK_THREADS);
+  const [appVersion, setAppVersion] = useState("");
   const { push } = toasts;
 
   useEffect(() => {
     backend
       .systemInfo()
-      .then((info) => setDefaultThreads(info.defaultThreads))
+      .then((info) => {
+        setDefaultThreads(info.defaultThreads);
+        setAppVersion(info.appVersion);
+      })
       .catch(logDev);
   }, []);
 
@@ -106,6 +127,8 @@ export default function App() {
   }, [refresh]);
 
   const runnable = queue.snapshot.items.filter(isRunnable);
+  const updateDialogState =
+    updater.state.status === "available" || updater.state.status === "downloading" ? updater.state : null;
 
   const startDelete = () => {
     setConfirmOpen(false);
@@ -114,7 +137,10 @@ export default function App() {
 
   return (
     <div className={styles.app}>
-      <TitleBar />
+      <TitleBar
+        updateVersion={updateDialogState ? updateDialogState.version : undefined}
+        onUpdateClick={() => setUpdateOpen(true)}
+      />
       <div className={styles.body}>
         <Sidebar
           drives={nav.drives}
@@ -141,6 +167,12 @@ export default function App() {
             runIds={queue.runIds}
             settings={settings}
             defaultThreads={defaultThreads}
+            about={{
+              version: appVersion,
+              updateText: updateText(updater.state),
+              checking: updater.state.status === "checking",
+              onCheck: () => updater.checkForUpdates(false),
+            }}
             onSettingsChange={update}
             onRemove={(id) => queue.remove(id).then(report)}
             onKeepRootChange={(id, keep) => queue.setKeepRoot(id, keep).then(report)}
@@ -154,6 +186,15 @@ export default function App() {
 
       {confirmOpen && runnable.length > 0 && (
         <ConfirmDialog items={runnable} onConfirm={startDelete} onCancel={() => setConfirmOpen(false)} />
+      )}
+      {updateOpen && updateDialogState && (
+        <UpdateDialog
+          state={updateDialogState}
+          currentVersion={appVersion}
+          blocked={running}
+          onInstall={updater.install}
+          onClose={() => setUpdateOpen(false)}
+        />
       )}
       <DropOverlay visible={dragging} />
       <Toasts toasts={toasts.toasts} onDismiss={toasts.dismiss} />
