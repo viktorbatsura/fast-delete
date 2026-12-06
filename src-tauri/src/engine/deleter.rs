@@ -30,12 +30,26 @@ pub enum Mode {
     Scan,
 }
 
+/// Which system calls remove files and directories.
+///
+/// `Std` stays the default: benchmarks showed no measurable gain from `Native`, even on read-only
+/// files (see docs/benchmarks). `Native` is kept as a base for further experiments.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DeleteApi {
+    /// `std::fs` (DeleteFileW / RemoveDirectoryW) with a read-only retry.
+    #[default]
+    Std,
+    /// Native POSIX delete that also ignores read-only. Falls back to `Std` where unsupported.
+    Native,
+}
+
 #[derive(Debug, Clone)]
 pub struct DeleteOptions {
     pub mode: Mode,
     /// Delete only the contents and keep the (empty) root folder.
     pub keep_root: bool,
     pub threads: usize,
+    pub api: DeleteApi,
 }
 
 impl DeleteOptions {
@@ -55,6 +69,7 @@ impl Default for DeleteOptions {
             mode: Mode::Delete,
             keep_root: false,
             threads: Self::default_threads(),
+            api: DeleteApi::default(),
         }
     }
 }
@@ -249,14 +264,8 @@ impl Walker<'_> {
             return true;
         }
 
-        let result = match entry.kind {
-            EntryKind::File | EntryKind::FileLink => {
-                remove_with_retry(&entry.path, |p| fs::remove_file(p))
-            }
-            EntryKind::DirLink => remove_with_retry(&entry.path, |p| fs::remove_dir(p)),
-        };
-
-        match result {
+        let is_dir = entry.kind == EntryKind::DirLink;
+        match self.delete_path(&entry.path, is_dir) {
             Ok(()) => {
                 self.progress.add_file(entry.size);
                 true
@@ -274,7 +283,7 @@ impl Walker<'_> {
             return true;
         }
 
-        match remove_with_retry(dir, |p| fs::remove_dir(p)) {
+        match self.delete_path(dir, true) {
             Ok(()) => {
                 self.progress.add_dir();
                 true
@@ -285,6 +294,34 @@ impl Walker<'_> {
             }
         }
     }
+
+    fn delete_path(&self, path: &Path, is_dir: bool) -> io::Result<()> {
+        match self.options.api {
+            DeleteApi::Std => remove_with_retry(path, |p| std_remove(p, is_dir)),
+            DeleteApi::Native => remove_with_retry(path, |p| native_remove(p, is_dir)),
+        }
+    }
+}
+
+fn std_remove(path: &Path, is_dir: bool) -> io::Result<()> {
+    if is_dir {
+        fs::remove_dir(path)
+    } else {
+        fs::remove_file(path)
+    }
+}
+
+#[cfg(windows)]
+fn native_remove(path: &Path, is_dir: bool) -> io::Result<()> {
+    match super::win_delete::delete(path) {
+        Err(e) if e.kind() == io::ErrorKind::Unsupported => std_remove(path, is_dir),
+        other => other,
+    }
+}
+
+#[cfg(not(windows))]
+fn native_remove(path: &Path, is_dir: bool) -> io::Result<()> {
+    std_remove(path, is_dir)
 }
 
 /// Like `all()`, but without short-circuiting: every item is processed even after a failure.
@@ -369,11 +406,18 @@ mod tests {
         totals
     }
 
+    const APIS: [DeleteApi; 2] = [DeleteApi::Std, DeleteApi::Native];
+
     fn options(mode: Mode, keep_root: bool) -> DeleteOptions {
+        options_with(mode, keep_root, DeleteApi::Std)
+    }
+
+    fn options_with(mode: Mode, keep_root: bool, api: DeleteApi) -> DeleteOptions {
         DeleteOptions {
             mode,
             keep_root,
             threads: 4,
+            api,
         }
     }
 
@@ -397,19 +441,21 @@ mod tests {
 
     #[test]
     fn delete_removes_the_whole_tree() {
-        let tmp = TestDir::new("delete");
-        let root = tmp.0.join("target");
-        fs::create_dir(&root).unwrap();
-        let expected = build_tree(&root, 3);
+        for api in APIS {
+            let tmp = TestDir::new(&format!("delete-{api:?}"));
+            let root = tmp.0.join("target");
+            fs::create_dir(&root).unwrap();
+            let expected = build_tree(&root, 3);
 
-        let progress = Progress::new();
-        let outcome = run(&root, &options(Mode::Delete, false), &progress).unwrap();
-        let snap = progress.snapshot();
+            let progress = Progress::new();
+            let outcome = run(&root, &options_with(Mode::Delete, false, api), &progress).unwrap();
+            let snap = progress.snapshot();
 
-        assert_eq!(outcome, Outcome::Completed);
-        assert_eq!(snap.files, expected.files);
-        assert_eq!(snap.dirs, expected.dirs + 1);
-        assert!(!root.exists());
+            assert_eq!(outcome, Outcome::Completed, "{api:?}");
+            assert_eq!(snap.files, expected.files, "{api:?}");
+            assert_eq!(snap.dirs, expected.dirs + 1, "{api:?}");
+            assert!(!root.exists(), "{api:?}");
+        }
     }
 
     #[test]
@@ -429,20 +475,22 @@ mod tests {
 
     #[test]
     fn read_only_files_are_deleted() {
-        let tmp = TestDir::new("read-only");
-        let root = tmp.0.join("target");
-        fs::create_dir(&root).unwrap();
-        let file = root.join("locked.txt");
-        fs::write(&file, b"x").unwrap();
-        let mut permissions = fs::metadata(&file).unwrap().permissions();
-        permissions.set_readonly(true);
-        fs::set_permissions(&file, permissions).unwrap();
+        for api in APIS {
+            let tmp = TestDir::new(&format!("read-only-{api:?}"));
+            let root = tmp.0.join("target");
+            fs::create_dir(&root).unwrap();
+            let file = root.join("locked.txt");
+            fs::write(&file, b"x").unwrap();
+            let mut permissions = fs::metadata(&file).unwrap().permissions();
+            permissions.set_readonly(true);
+            fs::set_permissions(&file, permissions).unwrap();
 
-        let progress = Progress::new();
-        let outcome = run(&root, &options(Mode::Delete, false), &progress).unwrap();
+            let progress = Progress::new();
+            let outcome = run(&root, &options_with(Mode::Delete, false, api), &progress).unwrap();
 
-        assert_eq!(outcome, Outcome::Completed);
-        assert!(!root.exists());
+            assert_eq!(outcome, Outcome::Completed, "{api:?}");
+            assert!(!root.exists(), "{api:?}");
+        }
     }
 
     #[test]
@@ -471,30 +519,32 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn junctions_are_removed_but_never_followed() {
-        let tmp = TestDir::new("junction");
-        let outside = tmp.0.join("outside");
-        fs::create_dir(&outside).unwrap();
-        fs::write(outside.join("precious.txt"), b"keep me").unwrap();
+        for api in APIS {
+            let tmp = TestDir::new(&format!("junction-{api:?}"));
+            let outside = tmp.0.join("outside");
+            fs::create_dir(&outside).unwrap();
+            fs::write(outside.join("precious.txt"), b"keep me").unwrap();
 
-        let root = tmp.0.join("target");
-        fs::create_dir(&root).unwrap();
-        let link = root.join("link");
+            let root = tmp.0.join("target");
+            fs::create_dir(&root).unwrap();
+            let link = root.join("link");
 
-        // Junctions need no admin rights, unlike symbolic links.
-        let created = std::process::Command::new("cmd")
-            .args(["/C", "mklink", "/J"])
-            .arg(&link)
-            .arg(&outside)
-            .output()
-            .map(|out| out.status.success())
-            .unwrap_or(false);
-        assert!(created, "failed to create a test junction");
+            // Junctions need no admin rights, unlike symbolic links.
+            let created = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(&link)
+                .arg(&outside)
+                .output()
+                .map(|out| out.status.success())
+                .unwrap_or(false);
+            assert!(created, "failed to create a test junction");
 
-        let progress = Progress::new();
-        let outcome = run(&root, &options(Mode::Delete, false), &progress).unwrap();
+            let progress = Progress::new();
+            let outcome = run(&root, &options_with(Mode::Delete, false, api), &progress).unwrap();
 
-        assert_eq!(outcome, Outcome::Completed);
-        assert!(!root.exists());
-        assert!(outside.join("precious.txt").exists());
+            assert_eq!(outcome, Outcome::Completed, "{api:?}");
+            assert!(!root.exists(), "{api:?}");
+            assert!(outside.join("precious.txt").exists(), "{api:?}");
+        }
     }
 }

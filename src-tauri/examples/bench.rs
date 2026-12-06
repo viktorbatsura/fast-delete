@@ -6,6 +6,7 @@
 //! ```text
 //! cargo run --profile bench --example bench -- --files 100000 --threads 1,2,4,8,16,32,64 --rmdir --std --out docs/benchmarks/results.jsonl
 //! cargo run --profile bench --example bench -- --threads none --rmdir
+//! cargo run --profile bench --example bench -- --threads 16 --api native --read-only
 //! ```
 
 use std::fs::{self, OpenOptions};
@@ -14,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
-use fast_delete_lib::engine::deleter::{self, DeleteOptions, Mode};
+use fast_delete_lib::engine::deleter::{self, DeleteApi, DeleteOptions, Mode};
 use fast_delete_lib::engine::progress::Progress;
 use rayon::prelude::*;
 use serde::Serialize;
@@ -28,6 +29,8 @@ struct Args {
     dir: PathBuf,
     files: usize,
     threads: Vec<usize>,
+    api: DeleteApi,
+    read_only: bool,
     rmdir: bool,
     std_remove: bool,
     label: String,
@@ -36,7 +39,7 @@ struct Args {
 
 #[derive(Debug, Clone, Copy)]
 enum Method {
-    FastDelete(usize),
+    FastDelete(usize, DeleteApi),
     Rmdir,
     StdRemoveDirAll,
 }
@@ -44,7 +47,8 @@ enum Method {
 impl Method {
     fn name(self) -> &'static str {
         match self {
-            Self::FastDelete(_) => "fast-delete",
+            Self::FastDelete(_, DeleteApi::Std) => "fast-delete",
+            Self::FastDelete(_, DeleteApi::Native) => "fast-delete (native)",
             Self::Rmdir => "rmdir /s /q",
             Self::StdRemoveDirAll => "std::fs::remove_dir_all",
         }
@@ -52,7 +56,7 @@ impl Method {
 
     fn threads(self) -> usize {
         match self {
-            Self::FastDelete(threads) => threads,
+            Self::FastDelete(threads, _) => threads,
             Self::Rmdir | Self::StdRemoveDirAll => 1,
         }
     }
@@ -88,7 +92,7 @@ fn main() {
         }
     };
 
-    let mut methods: Vec<Method> = args.threads.iter().map(|&t| Method::FastDelete(t)).collect();
+    let mut methods: Vec<Method> = args.threads.iter().map(|&t| Method::FastDelete(t, args.api)).collect();
     if args.rmdir {
         methods.push(Method::Rmdir);
     }
@@ -104,7 +108,7 @@ fn main() {
 
     let mut records = Vec::new();
     for method in methods {
-        let tree = build_tree(&root, args.files);
+        let tree = build_tree(&root, args.files, args.read_only);
         let record = measure(method, &root, &tree, &args.label);
         println!(
             "{:<26} {:>8} {:>10.2} {:>14.0}{}",
@@ -132,12 +136,13 @@ fn main() {
 fn measure(method: Method, root: &Path, tree: &Tree, label: &str) -> Record {
     let start = Instant::now();
     let errors = match method {
-        Method::FastDelete(threads) => {
+        Method::FastDelete(threads, api) => {
             let progress = Progress::new();
             let options = DeleteOptions {
                 mode: Mode::Delete,
                 keep_root: false,
                 threads,
+                api,
             };
             deleter::run(root, &options, &progress).expect("deleter failed to start");
             progress.snapshot().errors
@@ -169,7 +174,8 @@ fn measure(method: Method, root: &Path, tree: &Tree, label: &str) -> Record {
     }
 }
 
-fn build_tree(root: &Path, files: usize) -> Tree {
+/// `read_only` marks every file read-only, like the object files in a `.git` folder.
+fn build_tree(root: &Path, files: usize, read_only: bool) -> Tree {
     let per_package = SUBDIRS_PER_PACKAGE * FILES_PER_SUBDIR;
     let packages = files.div_ceil(per_package).max(1);
     let content = vec![b'x'; FILE_SIZE];
@@ -184,8 +190,13 @@ fn build_tree(root: &Path, files: usize) -> Tree {
                 .join(format!("part-{part}"));
             fs::create_dir_all(&dir).expect("cannot create folder");
             for file in 0..FILES_PER_SUBDIR {
-                fs::write(dir.join(format!("file-{file:03}.js")), &content)
-                    .expect("cannot write file");
+                let path = dir.join(format!("file-{file:03}.js"));
+                fs::write(&path, &content).expect("cannot write file");
+                if read_only {
+                    let mut permissions = fs::metadata(&path).expect("cannot read file").permissions();
+                    permissions.set_readonly(true);
+                    fs::set_permissions(&path, permissions).expect("cannot mark file read-only");
+                }
             }
         }
     });
@@ -215,6 +226,8 @@ fn parse_args() -> Result<Args, String> {
         dir: std::env::temp_dir().join("fd-bench"),
         files: 100_000,
         threads: vec![1, 2, 4, 8, 16, 32, 64],
+        api: DeleteApi::Std,
+        read_only: false,
         rmdir: false,
         std_remove: false,
         label: "default".to_string(),
@@ -231,6 +244,14 @@ fn parse_args() -> Result<Args, String> {
                     .map_err(|e| format!("--files: {e}"))?;
             }
             "--threads" => args.threads = parse_list(&value(&mut raw, "--threads")?)?,
+            "--api" => {
+                args.api = match value(&mut raw, "--api")?.as_str() {
+                    "std" => DeleteApi::Std,
+                    "native" => DeleteApi::Native,
+                    other => return Err(format!("--api: expected std or native, got {other}")),
+                };
+            }
+            "--read-only" => args.read_only = true,
             "--rmdir" => args.rmdir = true,
             "--std" => args.std_remove = true,
             "--label" => args.label = value(&mut raw, "--label")?,

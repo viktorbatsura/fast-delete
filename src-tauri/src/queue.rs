@@ -420,6 +420,7 @@ fn run_job(shared: &Shared, job: &Job, mode: Mode, threads: usize) -> Finished {
         mode,
         keep_root: job.keep_root,
         threads,
+        ..DeleteOptions::default()
     };
 
     let (stop_tx, stop_rx) = mpsc::channel::<()>();
