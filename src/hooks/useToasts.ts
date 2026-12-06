@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export type ToastTone = "info" | "warning" | "error";
+export type ToastTone = "success" | "warning" | "error";
 
 export interface Toast {
   id: number;
@@ -24,7 +24,7 @@ export function useToasts() {
   }, []);
 
   const push = useCallback(
-    (title: string, tone: ToastTone = "info", detail?: string) => {
+    (title: string, tone: ToastTone = "warning", detail?: string) => {
       const id = nextId.current++;
       setToasts((current) => [...current, { id, title, detail, tone }].slice(-MAX_VISIBLE));
       timers.current.set(id, window.setTimeout(() => dismiss(id), LIFETIME_MS));

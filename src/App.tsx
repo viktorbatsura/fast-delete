@@ -21,6 +21,19 @@ import styles from "./App.module.css";
 const FALLBACK_THREADS = 16;
 const DRIVE_POLL_MS = 2000;
 
+const LAST_VERSION_KEY = "fast-delete.lastVersion";
+
+/** Stores the running version; returns true when it differs from the one seen on the previous start. */
+function rememberVersion(version: string): boolean {
+  try {
+    const previous = localStorage.getItem(LAST_VERSION_KEY);
+    localStorage.setItem(LAST_VERSION_KEY, version);
+    return previous !== null && previous !== version;
+  } catch {
+    return false;
+  }
+}
+
 function updateText(state: UpdaterState): string | null {
   switch (state.status) {
     case "upToDate":
@@ -54,9 +67,12 @@ export default function App() {
       .then((info) => {
         setDefaultThreads(info.defaultThreads);
         setAppVersion(info.appVersion);
+        if (rememberVersion(info.appVersion)) {
+          push(`Updated to version ${info.appVersion}`, "success", "See what's new on the Releases page on GitHub.");
+        }
       })
       .catch(logDev);
-  }, []);
+  }, [push]);
 
   const queuedPaths = useMemo(
     () => new Set(queue.snapshot.items.map((item) => item.path.toLowerCase())),
