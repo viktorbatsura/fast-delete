@@ -10,6 +10,7 @@ mod test_support;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             commands::init(app);

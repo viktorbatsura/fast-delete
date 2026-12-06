@@ -1,4 +1,5 @@
 import { useEffect, useId } from "react";
+import { openExternal, releasePageUrl } from "../../app/links";
 import type { UpdaterState } from "../../hooks/useUpdater";
 import { formatBytes } from "../../utils/format";
 import styles from "./UpdateDialog.module.css";
@@ -39,7 +40,13 @@ export function UpdateDialog({ state, currentVersion, blocked, onInstall, onClos
           <p className={styles.text}>
             You have version {currentVersion}. The update installs in a few seconds and restarts the app.
           </p>
-          {state.notes && <div className={styles.notes}>{state.notes}</div>}
+          {/* Release notes live on GitHub: they are edited after the build, so the copy in latest.json is stale. */}
+          <button className={`${styles.link} press`} onClick={() => openExternal(releasePageUrl(state.version))}>
+            What's new in {state.version}
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+              <path d="M3.5 1.5h5v5M8.5 1.5l-7 7" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+            </svg>
+          </button>
           {downloading && (
             <div className={styles.progress} aria-live="polite">
               <div className={styles.track} data-indeterminate={progress === null}>

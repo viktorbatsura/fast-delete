@@ -7,8 +7,8 @@ export type UpdaterState =
   | { status: "idle" }
   | { status: "checking" }
   | { status: "upToDate" }
-  | { status: "available"; version: string; notes: string }
-  | { status: "downloading"; version: string; notes: string; downloaded: number; total: number | null }
+  | { status: "available"; version: string }
+  | { status: "downloading"; version: string; downloaded: number; total: number | null }
   | { status: "error"; message: string };
 
 /** The first check waits a little so it does not compete with loading the drives and the folder. */
@@ -25,9 +25,7 @@ export function useUpdater() {
       const update = await check();
       pending.current = update;
       setState(
-        update
-          ? { status: "available", version: update.version, notes: update.body?.trim() ?? "" }
-          : { status: silent ? "idle" : "upToDate" },
+        update ? { status: "available", version: update.version } : { status: silent ? "idle" : "upToDate" },
       );
     } catch (error) {
       logDev(error);
@@ -47,7 +45,7 @@ export function useUpdater() {
 
     let downloaded = 0;
     let total: number | null = null;
-    const base = { version: update.version, notes: update.body?.trim() ?? "" };
+    const base = { version: update.version };
     setState({ status: "downloading", ...base, downloaded, total });
 
     try {

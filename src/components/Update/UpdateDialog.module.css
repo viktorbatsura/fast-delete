@@ -43,16 +43,21 @@
   color: var(--warn);
 }
 
-.notes {
-  max-height: 180px;
-  overflow: auto;
-  padding: 10px 12px;
-  border-radius: var(--radius-card);
-  background: var(--control);
-  font-size: 12px;
-  line-height: 18px;
-  white-space: pre-wrap;
-  user-select: text;
+.link {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  margin-left: -6px;
+  border-radius: var(--radius-control);
+  color: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link:hover {
+    background: var(--subtle-hover);
+  }
 }
 
 .progress {
