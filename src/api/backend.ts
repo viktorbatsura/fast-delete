@@ -26,6 +26,7 @@ export const backend = {
   queueStart: (mode: Mode, threads?: number) =>
     invoke<void>("queue_start", { mode, threads: threads ?? null }),
   queueCancel: () => invoke<void>("queue_cancel"),
+  restartAsAdmin: (paths: string[]) => invoke<void>("restart_as_admin", { paths }),
 };
 
 export const events = {

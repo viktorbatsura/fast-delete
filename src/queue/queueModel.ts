@@ -46,6 +46,20 @@ export function isRunnable(item: QueueItem): boolean {
   }
 }
 
+// Windows ERROR_ACCESS_DENIED; the "(os error 5)" suffix stays the same in every Windows language.
+const ACCESS_DENIED = /\(os error 5\)/;
+
+/** Folders that failed at least partly because of missing rights: worth retrying as administrator. */
+export function accessDeniedPaths(items: QueueItem[]): string[] {
+  return items
+    .filter(
+      (item) =>
+        (item.status === "completedWithErrors" || item.status === "failed") &&
+        (item.errors.some((e) => ACCESS_DENIED.test(e.message)) || ACCESS_DENIED.test(item.message ?? "")),
+    )
+    .map((item) => item.path);
+}
+
 export function isFinished(status: ItemStatus): boolean {
   return status === "completed" || status === "completedWithErrors" || status === "failed" || status === "cancelled";
 }

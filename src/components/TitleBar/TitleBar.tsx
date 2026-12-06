@@ -6,13 +6,15 @@ import { logDev } from "../../utils/format";
 import styles from "./TitleBar.module.css";
 
 interface TitleBarProps {
+  /** Running with administrator rights: shown so it is never a surprise. */
+  elevated?: boolean;
   /** Shown as a pill next to the window buttons when a new version is available. */
   updateVersion?: string;
   onUpdateClick?: () => void;
 }
 
 /** Custom title bar: the window has no native decorations so Mica runs edge to edge. */
-export function TitleBar({ updateVersion, onUpdateClick }: TitleBarProps) {
+export function TitleBar({ elevated, updateVersion, onUpdateClick }: TitleBarProps) {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -43,6 +45,11 @@ export function TitleBar({ updateVersion, onUpdateClick }: TitleBarProps) {
       <div className={styles.brand} data-tauri-drag-region>
         <AppIcon />
         <span data-tauri-drag-region>Fast Delete</span>
+        {elevated && (
+          <span className={styles.adminBadge} data-tauri-drag-region>
+            Administrator
+          </span>
+        )}
       </div>
       <div className={styles.controls}>
         {updateVersion && (

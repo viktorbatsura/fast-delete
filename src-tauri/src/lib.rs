@@ -1,5 +1,6 @@
 mod commands;
 pub mod drives;
+pub mod elevation;
 pub mod engine;
 pub mod nav;
 pub mod queue;
@@ -28,6 +29,7 @@ pub fn run() {
             commands::queue_clear_finished,
             commands::queue_start,
             commands::queue_cancel,
+            commands::restart_as_admin,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start Fast Delete");

@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { QueueSnapshot } from "../../api/types";
 import type { ProgressMap } from "../../hooks/useQueue";
 import type { Settings } from "../../hooks/useSettings";
-import { describeStats, isFinished, isRunnable, itemView, runStats } from "../../queue/queueModel";
+import { accessDeniedPaths, describeStats, isFinished, isRunnable, itemView, runStats } from "../../queue/queueModel";
 import { formatBytes, formatInt } from "../../utils/format";
 import { ChevronRightIcon, SuccessIcon, WarningIcon } from "../common/Icons";
 import { AdvancedPanel, type AboutInfo } from "./AdvancedPanel";
@@ -16,6 +16,9 @@ interface QueuePanelProps {
   settings: Settings;
   defaultThreads: number;
   about: AboutInfo;
+  /** False when the app already runs as administrator. */
+  canElevate: boolean;
+  onRestartAsAdmin: (paths: string[]) => void;
   onSettingsChange: (patch: Partial<Settings>) => void;
   onRemove: (id: number) => void;
   onKeepRootChange: (id: number, keepRoot: boolean) => void;
@@ -38,6 +41,7 @@ export function QueuePanel(props: QueuePanelProps) {
   const statsText = stats ? describeStats(stats) : null;
   const canClear = !running && snapshot.items.some((item) => isFinished(item.status));
   const isScanRun = stats?.mode === "scan";
+  const deniedPaths = props.canElevate ? accessDeniedPaths(snapshot.items) : [];
 
   const summary =
     runnable.length === 0
@@ -113,6 +117,11 @@ export function QueuePanel(props: QueuePanelProps) {
                 {statsText.files} files
                 {stats.errors > 0 && ` · ${formatInt(stats.errors)} could not be ${isScanRun ? "read" : "deleted"}`}
               </div>
+              {deniedPaths.length > 0 && (
+                <button className={`${styles.linkButton} press`} onClick={() => props.onRestartAsAdmin(deniedPaths)}>
+                  Retry as administrator
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -134,6 +143,9 @@ export function QueuePanel(props: QueuePanelProps) {
                 defaultThreads={defaultThreads}
                 about={props.about}
                 onChange={props.onSettingsChange}
+                onRestartAsAdmin={
+                  props.canElevate ? () => props.onRestartAsAdmin(runnable.map((item) => item.path)) : undefined
+                }
               />
             )}
             <div className={styles.actions}>

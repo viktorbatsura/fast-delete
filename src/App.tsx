@@ -59,6 +59,7 @@ export default function App() {
   const [updateOpen, setUpdateOpen] = useState(false);
   const [defaultThreads, setDefaultThreads] = useState(FALLBACK_THREADS);
   const [appVersion, setAppVersion] = useState("");
+  const [isElevated, setIsElevated] = useState(false);
   const { push } = toasts;
 
   useEffect(() => {
@@ -67,6 +68,7 @@ export default function App() {
       .then((info) => {
         setDefaultThreads(info.defaultThreads);
         setAppVersion(info.appVersion);
+        setIsElevated(info.isElevated);
         if (rememberVersion(info.appVersion)) {
           push(`Updated to version ${info.appVersion}`, "success", "See what's new on the Releases page on GitHub.");
         }
@@ -146,6 +148,11 @@ export default function App() {
   const updateDialogState =
     updater.state.status === "available" || updater.state.status === "downloading" ? updater.state : null;
 
+  // On success this window closes and the elevated instance takes over with the same folders queued.
+  const restartAsAdmin = (paths: string[]) => {
+    backend.restartAsAdmin(paths).catch((error) => push("Not restarted", "warning", String(error)));
+  };
+
   const startDelete = () => {
     setConfirmOpen(false);
     queue.start("delete", settings.threads).then(report);
@@ -154,6 +161,7 @@ export default function App() {
   return (
     <div className={styles.app}>
       <TitleBar
+        elevated={isElevated}
         updateVersion={updateDialogState ? updateDialogState.version : undefined}
         onUpdateClick={() => setUpdateOpen(true)}
       />
@@ -162,6 +170,7 @@ export default function App() {
           drives={nav.drives}
           currentPath={nav.path}
           refreshing={nav.refreshing}
+          elevated={isElevated}
           onOpen={(drivePath) => nav.open(drivePath)}
           onRefresh={refresh}
         />
@@ -189,6 +198,8 @@ export default function App() {
               checking: updater.state.status === "checking",
               onCheck: () => updater.checkForUpdates(false),
             }}
+            canElevate={!isElevated}
+            onRestartAsAdmin={restartAsAdmin}
             onSettingsChange={update}
             onRemove={(id) => queue.remove(id).then(report)}
             onKeepRootChange={(id, keep) => queue.setKeepRoot(id, keep).then(report)}

@@ -9,6 +9,7 @@ use serde::Serialize;
 use tauri::{App, AppHandle, Emitter, Manager, State};
 
 use crate::drives::{self, DriveInfo};
+use crate::elevation;
 use crate::engine::deleter::{DeleteOptions, Mode};
 use crate::engine::progress::ProgressSnapshot;
 use crate::engine::safety::SafetyRules;
@@ -19,11 +20,19 @@ pub const EVENT_QUEUE_CHANGED: &str = "queue-changed";
 pub const EVENT_JOB_PROGRESS: &str = "job-progress";
 
 /// Creates the queue with Tauri as its event listener and registers it as managed state.
+/// Folders passed with `--add` (by an elevated relaunch) are queued right away.
 pub fn init(app: &mut App) {
     let events = Arc::new(TauriEvents {
         app: app.handle().clone(),
     });
-    app.manage(JobQueue::new(SafetyRules::from_environment(), events));
+    let queue = JobQueue::new(SafetyRules::from_environment(), events);
+
+    let startup_paths = elevation::paths_from_args(std::env::args().skip(1));
+    if !startup_paths.is_empty() {
+        queue.add(&startup_paths);
+    }
+
+    app.manage(queue);
 }
 
 struct TauriEvents {
@@ -69,6 +78,7 @@ pub struct SystemInfo {
     app_version: &'static str,
     logical_cpus: usize,
     default_threads: usize,
+    is_elevated: bool,
 }
 
 #[tauri::command]
@@ -79,7 +89,27 @@ pub fn system_info() -> SystemInfo {
             .map(|n| n.get())
             .unwrap_or(1),
         default_threads: DeleteOptions::default_threads(),
+        is_elevated: elevation::is_elevated(),
     }
+}
+
+/// Relaunches the app with administrator rights, passing `paths` to queue, then closes this instance.
+#[tauri::command]
+pub fn restart_as_admin(app: AppHandle, queue: State<'_, JobQueue>, paths: Vec<String>) -> Result<(), String> {
+    if queue.snapshot().running {
+        return Err("Stop the running job first.".into());
+    }
+
+    elevation::relaunch_elevated(&elevation::relaunch_args(&paths)).map_err(|e| {
+        if e.raw_os_error() == Some(elevation::ERROR_CANCELLED) {
+            "The administrator prompt was cancelled.".to_string()
+        } else {
+            format!("Could not restart as administrator: {e}")
+        }
+    })?;
+
+    app.exit(0);
+    Ok(())
 }
 
 #[tauri::command]

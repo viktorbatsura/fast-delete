@@ -7,6 +7,7 @@ interface SidebarProps {
   drives: DriveInfo[];
   currentPath: string | null;
   refreshing: boolean;
+  elevated: boolean;
   onOpen: (path: string) => void;
   onRefresh: () => void;
 }
@@ -18,7 +19,7 @@ function driveMeta(drive: DriveInfo): string {
   return `${formatBytes(drive.freeBytes)} free of ${formatBytes(drive.totalBytes)}`;
 }
 
-export function Sidebar({ drives, currentPath, refreshing, onOpen, onRefresh }: SidebarProps) {
+export function Sidebar({ drives, currentPath, refreshing, elevated, onOpen, onRefresh }: SidebarProps) {
   const currentLetter = currentPath?.[0]?.toUpperCase();
 
   return (
@@ -66,7 +67,12 @@ export function Sidebar({ drives, currentPath, refreshing, onOpen, onRefresh }: 
       <div className={styles.spacer} />
       <div className={styles.dropHint}>
         <DropIcon />
-        <span>Drop folders from Explorer anywhere in this window to queue them.</span>
+        {/* Windows blocks drag and drop from a normal Explorer window into an elevated app (UIPI). */}
+        <span>
+          {elevated
+            ? "Running as administrator: Windows blocks drag and drop from Explorer. Use the folder list or the path field."
+            : "Drop folders from Explorer anywhere in this window to queue them."}
+        </span>
       </div>
     </nav>
   );

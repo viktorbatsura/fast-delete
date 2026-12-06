@@ -88,4 +88,5 @@ export interface SystemInfo {
   appVersion: string;
   logicalCpus: number;
   defaultThreads: number;
+  isElevated: boolean;
 }

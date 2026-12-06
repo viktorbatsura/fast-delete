@@ -22,9 +22,11 @@ interface AdvancedPanelProps {
   defaultThreads: number;
   about: AboutInfo;
   onChange: (patch: Partial<Settings>) => void;
+  /** Absent when the app already runs as administrator. */
+  onRestartAsAdmin?: () => void;
 }
 
-export function AdvancedPanel({ settings, defaultThreads, about, onChange }: AdvancedPanelProps) {
+export function AdvancedPanel({ settings, defaultThreads, about, onChange, onRestartAsAdmin }: AdvancedPanelProps) {
   return (
     <div className={`${styles.advanced} rise`}>
       <div className={styles.advancedRow}>
@@ -77,6 +79,15 @@ export function AdvancedPanel({ settings, defaultThreads, about, onChange }: Adv
         </button>
       </div>
       {about.updateText && <div className={styles.muted}>{about.updateText}</div>}
+
+      {onRestartAsAdmin && (
+        <div className={styles.advancedRow}>
+          <span>Folders that need more rights</span>
+          <button className={`${styles.linkButton} press`} onClick={onRestartAsAdmin}>
+            Restart as administrator
+          </button>
+        </div>
+      )}
     </div>
   );
 }
