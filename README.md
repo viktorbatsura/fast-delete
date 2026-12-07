@@ -55,4 +55,9 @@ Run the tests with `cargo test --manifest-path src-tauri\Cargo.toml --lib`.
 
 ## License
 
-[MIT](LICENSE)
+Copyright © 2026 Viktor Batsura.
+
+Fast Delete is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License v3.0](LICENSE) (GPL-3.0-only). It comes with no warranty.
+
+Versions up to and including 0.1.2 were released under the MIT License; that license still applies to those versions.

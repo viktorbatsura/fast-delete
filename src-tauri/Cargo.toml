@@ -3,7 +3,7 @@ name = "fast-delete"
 version = "0.1.2"
 description = "Fast parallel folder deletion for Windows"
 authors = ["Viktor Batsura"]
-license = "MIT"
+license = "GPL-3.0-only"
 repository = "https://github.com/viktorbatsura/fast-delete"
 edition = "2024"
 # tauri-plugin-updater requires 1.94.
