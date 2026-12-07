@@ -128,8 +128,15 @@ pub fn run(root: &Path, options: &DeleteOptions, progress: &Progress) -> Result<
         }
     } else if meta.is_dir() {
         pool.install(|| walker.process_dir(root, true));
+    } else if meta.is_file() {
+        // "Keep root" has no meaning for a single file: it is simply deleted (or counted in scan mode).
+        walker.remove_entry(&Entry {
+            path: root.to_path_buf(),
+            size: meta.len(),
+            kind: EntryKind::File,
+        });
     } else {
-        return Err(RunError::Root("path is not a folder".into()));
+        return Err(RunError::Root("not a file or folder".into()));
     }
 
     let outcome = if progress.is_cancelled() {
@@ -506,6 +513,24 @@ mod tests {
 
         assert_eq!(outcome, Outcome::Cancelled);
         assert!(root.join("file0.txt").exists());
+    }
+
+    #[test]
+    fn a_single_file_can_be_scanned_and_deleted() {
+        let tmp = TestDir::new("single-file");
+        let file = tmp.0.join("big.log");
+        fs::write(&file, b"0123456789").unwrap();
+
+        let scan = Progress::new();
+        run(&file, &options(Mode::Scan, false), &scan).unwrap();
+        assert_eq!(scan.snapshot().files, 1);
+        assert_eq!(scan.snapshot().bytes, 10);
+        assert!(file.exists());
+
+        let delete = Progress::new();
+        let outcome = run(&file, &options(Mode::Delete, false), &delete).unwrap();
+        assert_eq!(outcome, Outcome::Completed);
+        assert!(!file.exists());
     }
 
     #[test]

@@ -10,8 +10,10 @@ use tauri::{App, AppHandle, Emitter, Manager, State};
 
 use crate::drives::{self, DriveInfo};
 use crate::elevation;
-use crate::engine::deleter::{DeleteOptions, Mode};
-use crate::engine::progress::ProgressSnapshot;
+use crate::engine::deleter::{self, DeleteOptions, Mode};
+use crate::engine::progress::{Progress, ProgressSnapshot};
+use crate::fs_ops;
+use crate::known_folders::{self, KnownFolder};
 use crate::engine::safety::SafetyRules;
 use crate::nav::{self, DirListing};
 use crate::queue::{AddOutcome, JobQueue, QueueEvents, QueueSnapshot};
@@ -25,7 +27,8 @@ pub fn init(app: &mut App) {
     let events = Arc::new(TauriEvents {
         app: app.handle().clone(),
     });
-    let queue = JobQueue::new(SafetyRules::from_environment(), events);
+    let rules = SafetyRules::from_environment();
+    let queue = JobQueue::new(rules.clone(), events);
 
     let startup_paths = elevation::paths_from_args(std::env::args().skip(1));
     if !startup_paths.is_empty() {
@@ -33,6 +36,7 @@ pub fn init(app: &mut App) {
     }
 
     app.manage(queue);
+    app.manage(rules);
 }
 
 struct TauriEvents {
@@ -91,6 +95,61 @@ pub fn system_info() -> SystemInfo {
         default_threads: DeleteOptions::default_threads(),
         is_elevated: elevation::is_elevated(),
     }
+}
+
+#[tauri::command]
+pub fn known_folders() -> Vec<KnownFolder> {
+    known_folders::known_folders()
+}
+
+/// Renames a file or folder in place and returns its new path.
+#[tauri::command]
+pub async fn rename_entry(rules: State<'_, SafetyRules>, path: String, new_name: String) -> Result<String, String> {
+    let rules = rules.inner().clone();
+    blocking(move || {
+        fs_ops::rename(&rules, Path::new(&path), &new_name)
+            .map(|p| p.to_string_lossy().into_owned())
+            .map_err(|e| e.to_string())
+    })
+    .await?
+}
+
+/// Creates "New folder" (numbered if taken) and returns its path.
+#[tauri::command]
+pub async fn create_folder(parent: String) -> Result<String, String> {
+    blocking(move || {
+        fs_ops::create_folder(Path::new(&parent))
+            .map(|p| p.to_string_lossy().into_owned())
+            .map_err(|e| e.to_string())
+    })
+    .await?
+}
+
+/// Opens a file with its default app, or a folder in Windows Explorer.
+#[tauri::command]
+pub fn open_path(path: String) -> Result<(), String> {
+    tauri_plugin_opener::open_path(path, None::<&str>).map_err(|e| e.to_string())
+}
+
+/// Opens Windows Explorer with the item selected.
+#[tauri::command]
+pub fn reveal_path(path: String) -> Result<(), String> {
+    tauri_plugin_opener::reveal_item_in_dir(path).map_err(|e| e.to_string())
+}
+
+/// Counts files and bytes under `path` with the parallel scanner. Read-only, so no safety check is needed.
+#[tauri::command]
+pub async fn folder_size(path: String) -> Result<ProgressSnapshot, String> {
+    blocking(move || {
+        let progress = Progress::new();
+        let options = DeleteOptions {
+            mode: Mode::Scan,
+            ..DeleteOptions::default()
+        };
+        deleter::run(Path::new(&path), &options, &progress).map_err(|e| e.to_string())?;
+        Ok(progress.snapshot())
+    })
+    .await?
 }
 
 /// Relaunches the app with administrator rights, passing `paths` to queue, then closes this instance.

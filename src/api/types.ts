@@ -21,9 +21,29 @@ export interface DirEntryInfo {
   isHidden: boolean;
 }
 
+export interface EntryInfo {
+  name: string;
+  path: string;
+  isDir: boolean;
+  isLink: boolean;
+  isHidden: boolean;
+  /** Bytes for files; 0 for folders (not measured while listing). */
+  size: number;
+  /** Milliseconds since the Unix epoch. */
+  modifiedMs: number | null;
+  createdMs: number | null;
+}
+
+export interface KnownFolder {
+  name: string;
+  path: string;
+}
+
 export interface DirListing {
   path: string;
   parent: string | null;
+  entries: EntryInfo[];
+  moreEntries: number;
   dirs: DirEntryInfo[];
   moreDirs: number;
   fileCount: number;

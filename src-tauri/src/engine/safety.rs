@@ -10,7 +10,7 @@ use super::fs_ext::is_dir_link;
 pub enum SafetyError {
     NotAbsolute,
     NotFound,
-    NotADirectory,
+    UnsupportedType,
     DriveRoot,
     SystemLocation(PathBuf),
     ProtectedLocation(PathBuf),
@@ -22,7 +22,7 @@ impl fmt::Display for SafetyError {
         match self {
             Self::NotAbsolute => write!(f, "path must be absolute"),
             Self::NotFound => write!(f, "folder does not exist"),
-            Self::NotADirectory => write!(f, "path is not a folder"),
+            Self::UnsupportedType => write!(f, "not a file or folder"),
             Self::DriveRoot => write!(f, "deleting a whole drive is not allowed"),
             Self::SystemLocation(p) => write!(f, "system location is protected: {}", p.display()),
             Self::ProtectedLocation(p) => write!(f, "protected location: {}", p.display()),
@@ -113,13 +113,15 @@ impl SafetyRules {
         Ok(normalized)
     }
 
-    /// Full check before deletion: rules, existence, folder type and links in the parent chain.
+    /// Full check before deletion: rules, existence and links in the parent chain.
+    /// Files, folders and links are accepted; devices and other special entries are not.
     pub fn check_deletable(&self, path: &Path) -> Result<PathBuf, SafetyError> {
         let normalized = self.check_rules(path)?;
 
         let meta = std::fs::symlink_metadata(&normalized).map_err(io_error)?;
-        if !(meta.is_dir() || is_dir_link(&meta.file_type())) {
-            return Err(SafetyError::NotADirectory);
+        let file_type = meta.file_type();
+        if !(file_type.is_dir() || file_type.is_file() || file_type.is_symlink() || is_dir_link(&file_type)) {
+            return Err(SafetyError::UnsupportedType);
         }
 
         // A junction above the target could point into a protected location,
@@ -263,10 +265,7 @@ mod tests {
 
         let rules = SafetyRules::new(Vec::new(), Vec::new());
         assert!(rules.check_deletable(&folder).is_ok());
-        assert_eq!(
-            rules.check_deletable(&file),
-            Err(SafetyError::NotADirectory)
-        );
+        assert!(rules.check_deletable(&file).is_ok());
         assert_eq!(
             rules.check_deletable(&base.join("missing")),
             Err(SafetyError::NotFound)

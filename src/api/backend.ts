@@ -6,7 +6,9 @@ import type {
   DirListing,
   DriveInfo,
   JobProgressPayload,
+  KnownFolder,
   Mode,
+  ProgressSnapshot,
   QueueSnapshot,
   SystemInfo,
 } from "./types";
@@ -27,6 +29,13 @@ export const backend = {
     invoke<void>("queue_start", { mode, threads: threads ?? null }),
   queueCancel: () => invoke<void>("queue_cancel"),
   restartAsAdmin: (paths: string[]) => invoke<void>("restart_as_admin", { paths }),
+
+  knownFolders: () => invoke<KnownFolder[]>("known_folders"),
+  renameEntry: (path: string, newName: string) => invoke<string>("rename_entry", { path, newName }),
+  createFolder: (parent: string) => invoke<string>("create_folder", { parent }),
+  openPath: (path: string) => invoke<void>("open_path", { path }),
+  revealPath: (path: string) => invoke<void>("reveal_path", { path }),
+  folderSize: (path: string) => invoke<ProgressSnapshot>("folder_size", { path }),
 };
 
 export const events = {
